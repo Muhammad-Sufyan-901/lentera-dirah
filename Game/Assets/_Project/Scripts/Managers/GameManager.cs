@@ -1,3 +1,5 @@
+using LenteraDirah.Analytics;
+using LenteraDirah.Economy;
 using System;
 using UnityEngine;
 
@@ -95,6 +97,7 @@ namespace LenteraDirah
 
         private void Start()
         {
+            Wallet.EnsureInitialized();
             BestScore = PlayerPrefs.GetInt(BestScorePrefsKey, 0);
             SetState(GameState.MainMenu);
 
@@ -298,6 +301,7 @@ namespace LenteraDirah
             }
 
             ScoreChanged?.Invoke(TotalScore);
+            AwardLevelKepeng();
             SetState(GameState.Victory);
         }
 
@@ -310,6 +314,38 @@ namespace LenteraDirah
 
             LastGameOverReason = string.IsNullOrEmpty(reason) ? gameOverReason : reason;
             SetState(GameState.GameOver);
+        }
+
+        /// <summary>Menukar 1 Tirta Amerta untuk kembali bermain dengan 1 nyawa.</summary>
+        public bool ReviveWithTirta()
+        {
+            if (State != GameState.GameOver || player == null || !Inventory.TryConsume(ShopItemId.Tirta))
+            {
+                return false;
+            }
+
+            player.Revive(1);
+            GameEvents.ItemUsed("tirta", CurrentLevel, "revive");
+            SetState(GameState.Playing);
+            SetHint("Tirta Amerta memulihkan Bahula. Lanjutkan perjalanan!");
+            return true;
+        }
+
+        /// <summary>Kepeng dari skor level, plus bonus 25 untuk clear pertama tiap level.</summary>
+        private void AwardLevelKepeng()
+        {
+            string firstClearKey = $"ld_cleared_level_{CurrentLevel}";
+            bool firstClear = PlayerPrefs.GetInt(firstClearKey, 0) == 0;
+            int reward = Mathf.RoundToInt(LastLevelScore / 40f);
+
+            if (firstClear)
+            {
+                PlayerPrefs.SetInt(firstClearKey, 1);
+                PlayerPrefs.Save();
+                reward += 25;
+            }
+
+            Wallet.Add(reward, firstClear ? "level_first_clear" : "level_clear", CurrentLevel);
         }
 
         public void Pause()

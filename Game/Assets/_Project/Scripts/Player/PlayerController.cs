@@ -1,3 +1,5 @@
+using LenteraDirah.Analytics;
+using LenteraDirah.Economy;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -38,6 +40,11 @@ namespace LenteraDirah
         [SerializeField] private int maxHealth = GameManager.MaxHealth;
         [SerializeField] private float invulnerabilityDuration = 1f;
 
+        [Header("Item Warung")]
+        [SerializeField] private float oilEnergyAmount = 35f;
+        [SerializeField] private float dupaRadius = 5f;
+        [SerializeField] private float dupaStunDuration = 3f;
+
         [Header("Visual")]
         [SerializeField] private SpriteRenderer spriteRenderer;
         [SerializeField] private Animator animator;
@@ -64,6 +71,9 @@ namespace LenteraDirah
         private bool isInvulnerable;
         private string currentAnimation;
         private float baseDecayPerSecond;
+        private Color baseLanternColor = Color.white;
+
+        private static readonly Color GoldenLanternColor = new Color(1f, 0.86f, 0.45f, 1f);
 
 #if UNITY_EDITOR
         private Vector2 scriptedInput;
@@ -94,12 +104,17 @@ namespace LenteraDirah
             baseDecayPerSecond = decayPerSecond;
             Energy = maxEnergy;
             Health = maxHealth;
+
+            if (lanternLight != null)
+            {
+                baseLanternColor = lanternLight.color;
+            }
         }
 
         /// <summary>Diterapkan ulang saat misi dimulai agar pilihan kesulitan langsung berlaku.</summary>
         public void ApplyDifficulty()
         {
-            decayPerSecond = baseDecayPerSecond * DifficultySettings.DecayMultiplier;
+            decayPerSecond = baseDecayPerSecond * DifficultySettings.DecayMultiplier * Inventory.EnergyDecayMultiplier;
         }
 
         /// <summary>Reset penuh saat level dimulai: posisi, energi, nyawa, dan state.</summary>
@@ -180,6 +195,16 @@ namespace LenteraDirah
                 TryHolyLightBurst();
             }
 
+            if (Input.GetKeyDown(KeyCode.Q))
+            {
+                TryUseOil();
+            }
+
+            if (Input.GetKeyDown(KeyCode.X))
+            {
+                TryUseDupa();
+            }
+
             DrainLanternEnergy();
 
             if (State != PlayerState.Hurt && State != PlayerState.CastingLight)
@@ -255,6 +280,7 @@ namespace LenteraDirah
             }
 
             float percent = Mathf.Clamp01(Energy / maxEnergy);
+            lanternLight.color = Inventory.GoldenLantern ? GoldenLanternColor : baseLanternColor;
             lanternLight.pointLightOuterRadius = Mathf.Lerp(minOuterRadius, maxOuterRadius, percent) * castBoost;
             lanternLight.pointLightInnerRadius = Mathf.Lerp(0.25f, 0.9f, percent) * castBoost;
             lanternLight.intensity = lanternIntensity;
@@ -313,6 +339,86 @@ namespace LenteraDirah
             castBoost = 1f;
             ApplyEnergyToLantern();
             SetState(PlayerState.Idle);
+        }
+
+        /// <summary>Memakai 1 Minyak Obor dari inventori (tombol Q).</summary>
+        public bool TryUseOil()
+        {
+            if (GameManager.Instance == null || !GameManager.Instance.IsPlaying)
+            {
+                return false;
+            }
+
+            if (!Inventory.TryConsume(ShopItemId.Oil))
+            {
+                GameManager.Instance.SetHint("Minyak Obor habis. Beli di Warung Mpu Bharada pada menu utama.");
+                return false;
+            }
+
+            AddEnergy(oilEnergyAmount);
+            GameEvents.ItemUsed("oil", GameManager.Instance.CurrentLevel, "hotkey");
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySfx(AudioManager.Sfx.Oil);
+            }
+
+            GameManager.Instance.SetHint($"Minyak Obor dipakai: energi lentera +{oilEnergyAmount:0}%.");
+            return true;
+        }
+
+        /// <summary>Memakai 1 Dupa Harum untuk menstun semua bayangan di sekitar (tombol X).</summary>
+        public bool TryUseDupa()
+        {
+            if (GameManager.Instance == null || !GameManager.Instance.IsPlaying)
+            {
+                return false;
+            }
+
+            if (!Inventory.TryConsume(ShopItemId.Dupa))
+            {
+                GameManager.Instance.SetHint("Dupa Harum habis. Beli di Warung Mpu Bharada pada menu utama.");
+                return false;
+            }
+
+            int calmed = 0;
+
+            foreach (EnemyShadowAI enemy in FindObjectsByType<EnemyShadowAI>(FindObjectsInactive.Exclude))
+            {
+                if (enemy != null && Vector2.Distance(enemy.transform.position, transform.position) <= dupaRadius)
+                {
+                    enemy.Stun(dupaStunDuration);
+                    calmed++;
+                }
+            }
+
+            GameEvents.ItemUsed("dupa", GameManager.Instance.CurrentLevel, "hotkey");
+            GameManager.Instance.SetHint($"Dupa Harum menenangkan {calmed} Bayangan Wabah.");
+            return true;
+        }
+
+        /// <summary>Dipakai GameManager saat menukar Tirta Amerta di layar game over.</summary>
+        public void Revive(int health)
+        {
+            StopAllCoroutines();
+            Health = Mathf.Clamp(health, 1, maxHealth);
+            isInvulnerable = true;
+            State = PlayerState.Idle;
+            ApplyEnergyToLantern();
+            PlayAnimation(true);
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.NotifyHealthChanged(Health);
+            }
+
+            StartCoroutine(ReviveInvulnerability());
+        }
+
+        private IEnumerator ReviveInvulnerability()
+        {
+            yield return new WaitForSeconds(invulnerabilityDuration);
+            isInvulnerable = false;
         }
 
         public void AddEnergy(float amount)

@@ -1,3 +1,5 @@
+using LenteraDirah.Analytics;
+using LenteraDirah.Economy;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
@@ -72,6 +74,25 @@ namespace LenteraDirah
         [SerializeField] private Text sfxValueText;
         [SerializeField] private Button fullscreenButton;
         [SerializeField] private Text fullscreenLabel;
+
+        [Header("Warung & Puja Harian")]
+        [SerializeField] private GameObject shopPanel;
+        [SerializeField] private Text walletText;
+        [SerializeField] private Text shopBalanceText;
+        [SerializeField] private Text shopNoteText;
+        [SerializeField] private Button shopOpenButton;
+        [SerializeField] private Button victoryShopButton;
+        [SerializeField] private Button shopCloseButton;
+        [SerializeField] private Button[] shopBuyButtons;
+        [SerializeField] private Text[] shopOwnedTexts;
+        [SerializeField] private GameObject dailyPanel;
+        [SerializeField] private Text dailyHeadingText;
+        [SerializeField] private Text dailyRewardText;
+        [SerializeField] private Text dailyStreakText;
+        [SerializeField] private Text dailyMessageText;
+        [SerializeField] private Button dailyClaimButton;
+        [SerializeField] private Button dailyCloseButton;
+        [SerializeField] private Button gameOverTirtaButton;
 
         private Coroutine hintRoutine;
         private bool fullscreenOn;
@@ -190,6 +211,49 @@ namespace LenteraDirah
                     }
                 }
             }
+
+            if (shopOpenButton != null)
+            {
+                shopOpenButton.onClick.AddListener(OpenShop);
+            }
+
+            if (victoryShopButton != null)
+            {
+                victoryShopButton.onClick.AddListener(OpenShop);
+            }
+
+            if (shopCloseButton != null)
+            {
+                shopCloseButton.onClick.AddListener(HideShop);
+            }
+
+            if (dailyClaimButton != null)
+            {
+                dailyClaimButton.onClick.AddListener(ClaimDailyReward);
+            }
+
+            if (dailyCloseButton != null)
+            {
+                dailyCloseButton.onClick.AddListener(HideDaily);
+            }
+
+            if (gameOverTirtaButton != null)
+            {
+                gameOverTirtaButton.onClick.AddListener(UseTirtaAmerta);
+            }
+
+            if (shopBuyButtons != null)
+            {
+                for (int i = 0; i < shopBuyButtons.Length; i++)
+                {
+                    int index = i;
+
+                    if (shopBuyButtons[i] != null)
+                    {
+                        shopBuyButtons[i].onClick.AddListener(() => BuyShopItem(index));
+                    }
+                }
+            }
         }
 
         private void Start()
@@ -213,6 +277,9 @@ namespace LenteraDirah
             }
 
             InitializeSettings();
+            Wallet.EnsureInitialized();
+            RefreshShop();
+            ShowDailyIfPending();
         }
 
         private void OnDestroy()
@@ -324,6 +391,26 @@ namespace LenteraDirah
                 if (Input.GetKeyDown(KeyCode.Escape))
                 {
                     HideHowToPlay();
+                }
+
+                return;
+            }
+
+            if (shopPanel != null && shopPanel.activeSelf)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    HideShop();
+                }
+
+                return;
+            }
+
+            if (dailyPanel != null && dailyPanel.activeSelf)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    HideDaily();
                 }
 
                 return;
@@ -546,6 +633,12 @@ namespace LenteraDirah
             SetActive(victoryPanel, state == GameState.Victory);
             SetActive(gameOverPanel, state == GameState.GameOver);
 
+            if (state == GameState.Playing || state == GameState.IntroDialog)
+            {
+                HideShop();
+                HideDaily();
+            }
+
             if (state == GameState.IntroDialog && dialogText != null && GameManager.Instance != null)
             {
                 dialogText.text = GameManager.Instance.IntroDialog;
@@ -567,6 +660,8 @@ namespace LenteraDirah
                 {
                     gameOverScoreText.text = $"SKOR TOTAL: {GameManager.Instance.TotalScore:N0}";
                 }
+
+                UpdateGameOverItems();
             }
         }
 
@@ -736,6 +831,211 @@ namespace LenteraDirah
         {
             int total = Mathf.Max(0, Mathf.FloorToInt(seconds));
             return $"{total / 60:00}:{total % 60:00}";
+        }
+
+        public void OpenShop()
+        {
+            if (shopPanel == null)
+            {
+                return;
+            }
+
+            bool fromVictory = GameManager.Instance != null && GameManager.Instance.State == GameState.Victory;
+            GameEvents.ShopOpened(fromVictory ? "victory" : "main_menu", Wallet.Balance);
+            shopPanel.SetActive(true);
+            RefreshShop();
+        }
+
+        public void HideShop()
+        {
+            if (shopPanel != null)
+            {
+                shopPanel.SetActive(false);
+            }
+
+            PlayerPrefs.Save();
+        }
+
+        public void ShowDailyIfPending()
+        {
+            if (dailyPanel == null ||
+                !DailyRewardService.TryGetPending(out int dayNumber, out int streak, out int daysSinceLast, out _))
+            {
+                return;
+            }
+
+            DailyReward reward = DailyRewardService.Build(dayNumber, streak);
+
+            if (dailyHeadingText != null)
+            {
+                dailyHeadingText.text = $"HARI KE-{dayNumber} — {DailyRewardService.CycleName(dayNumber)}";
+            }
+
+            if (dailyRewardText != null)
+            {
+                dailyRewardText.text = reward.Label;
+            }
+
+            if (dailyStreakText != null)
+            {
+                dailyStreakText.text = daysSinceLast == 0
+                    ? $"Rentetan login: {streak} hari"
+                    : $"Rentetan login: {streak} hari  ·  jeda {daysSinceLast} hari";
+            }
+
+            if (dailyMessageText != null)
+            {
+                dailyMessageText.text = string.Empty;
+            }
+
+            SetDailyClaimVisible(true);
+            dailyPanel.SetActive(true);
+        }
+
+        public void HideDaily()
+        {
+            if (dailyPanel != null)
+            {
+                dailyPanel.SetActive(false);
+            }
+        }
+
+        private void ClaimDailyReward()
+        {
+            DailyReward reward = DailyRewardService.Claim();
+
+            if (reward == null)
+            {
+                HideDaily();
+                return;
+            }
+
+            if (dailyMessageText != null)
+            {
+                dailyMessageText.text = $"DITERIMA: {reward.Label}";
+            }
+
+            SetDailyClaimVisible(false);
+            RefreshShop();
+        }
+
+        private void SetDailyClaimVisible(bool visible)
+        {
+            if (dailyClaimButton != null)
+            {
+                dailyClaimButton.gameObject.SetActive(visible);
+            }
+        }
+
+        private void BuyShopItem(int index)
+        {
+            if (index < 0 || index >= ShopCatalog.Items.Length)
+            {
+                return;
+            }
+
+            ShopItemDefinition item = ShopCatalog.Items[index];
+            PurchaseResult result = ShopService.Buy(item.Id);
+
+            switch (result)
+            {
+                case PurchaseResult.Success:
+                    SetShopNote($"{item.Name} ditambahkan ke inventori.");
+                    break;
+                case PurchaseResult.InsufficientFunds:
+                    SetShopNote($"Kepeng belum cukup untuk {item.Name}.");
+                    break;
+                default:
+                    SetShopNote($"{item.Name} sudah dimiliki.");
+                    break;
+            }
+
+            RefreshShop();
+        }
+
+        private void RefreshShop()
+        {
+            RefreshWalletLabels();
+
+            if (shopOwnedTexts == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < shopOwnedTexts.Length && i < ShopCatalog.Items.Length; i++)
+            {
+                ShopItemDefinition item = ShopCatalog.Items[i];
+                bool owned = item.Permanent && Inventory.Owns(item.Id);
+
+                if (shopOwnedTexts[i] != null)
+                {
+                    shopOwnedTexts[i].text = owned
+                        ? "SUDAH DIMILIKI"
+                        : item.Permanent
+                            ? $"{item.Price} KEPENG"
+                            : $"{item.Price} KEPENG  ·  x{Inventory.Count(item.Id)}";
+                }
+
+                if (shopBuyButtons != null && i < shopBuyButtons.Length && shopBuyButtons[i] != null)
+                {
+                    shopBuyButtons[i].interactable = !owned;
+                    Text label = shopBuyButtons[i].GetComponentInChildren<Text>();
+
+                    if (label != null)
+                    {
+                        label.text = owned ? "DIMILIKI" : "BELI";
+                    }
+                }
+            }
+        }
+
+        private void RefreshWalletLabels()
+        {
+            string label = $"KEPENG: {Wallet.Balance:N0}";
+
+            if (walletText != null)
+            {
+                walletText.text = label;
+            }
+
+            if (shopBalanceText != null)
+            {
+                shopBalanceText.text = label;
+            }
+        }
+
+        private void SetShopNote(string message)
+        {
+            if (shopNoteText != null)
+            {
+                shopNoteText.text = message;
+            }
+        }
+
+        private void UseTirtaAmerta()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ReviveWithTirta();
+            }
+        }
+
+        private void UpdateGameOverItems()
+        {
+            if (gameOverTirtaButton == null)
+            {
+                return;
+            }
+
+            int count = Inventory.Count(ShopItemId.Tirta);
+            gameOverTirtaButton.gameObject.SetActive(count > 0);
+
+            Text label = gameOverTirtaButton.GetComponentInChildren<Text>();
+
+            if (label != null)
+            {
+                label.text = $"GUNAKAN TIRTA AMERTA ({count})";
+            }
         }
 
         private static void SetActive(GameObject panel, bool active)
