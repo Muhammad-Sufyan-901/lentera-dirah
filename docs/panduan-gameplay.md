@@ -26,7 +26,8 @@ Seluruh source code & executable ada di folder **`Game/`**.
 
 Jika nyawa habis atau energi 0%, muncul **Game Over** dengan skor total dan tombol **COBA LAGI** (mengulang level saat ini) atau **MENU UTAMA**.
 
-Dari Main Menu: **CARA BERMAIN** membuka panduan, **PENGATURAN** membuka slider BGM/SFX + layar penuh, **KREDIT** menampilkan atribusi aset, **KELUAR** menutup game.
+Dari Main Menu: **CARA BERMAIN** membuka panduan, **PENGATURAN** membuka slider BGM/SFX + layar penuh, **WARUNG** membuka toko Kepeng, **KREDIT** menampilkan atribusi aset, **KELUAR** menutup game.
+Saat pertama membuka game tiap hari, modal **PUJA HARIAN** muncul untuk klaim hadiah login.
 Saat bermain, `Esc` membuka **JEDA** (Lanjutkan / Pengaturan / Ke Menu Utama); `Esc` lagi melanjutkan permainan.
 
 ### Tiga Level (baru)
@@ -75,6 +76,9 @@ Panel hasil menampilkan skor level, skor total, gelar, dan rekor (pada level 3).
 |---|---|
 | Bergerak 4 arah | `W A S D` atau panah |
 | Holy Light Burst (stun 3 dtk) | `SPACE` |
+| Pakai Minyak Obor (+35% energi) | `Q` |
+| Pakai Dupa Harum (stun radius 5) | `X` |
+| Pakai Tirta Amerta (revive 1 nyawa) | Tombol di layar Game Over |
 | Lanjut dialog | `E` atau klik tombol |
 | Jeda / lanjut | `ESC` |
 | Mulai bermain | **MULAI BERMAIN** → pilih kesulitan |
@@ -110,6 +114,7 @@ Parameter (sesuai GDD): kecepatan **4.5**, decay lentera **2%/dtk** (Normal), ra
 | **Animasi** | Walk cycle 4 arah (Animator Controller), Lontar/Minyak mengambang `Mathf.Sin`, kilatan cahaya saat burst | ✅ |
 | **Audio** | BGM gamelan/malam looping, 5 SFX event (ambil Lontar, burst, isi minyak, hurt, victory) | ✅ |
 | **UI/UX & Budaya** | HUD hati/energi/Lontar, panel dialog berpotret Mpu Bharada, palet Dirah Midnight–Sacred Gold–Gering Violet–Stun Cyan | ✅ |
+| **Event Tracking (Pertemuan 8)** | Alur fitur: klaim **PUJA HARIAN** (`daily_login`, `daily_reward_claimed`), beli item di **WARUNG** (`shop_opened`, `item_purchased`, `purchase_failed`), pakai item (`item_used`), dapat Kepeng (`kepeng_earned`); overlay **F9** + 9 skema di [`analytics/EVENT_SCHEMA.md`](analytics/EVENT_SCHEMA.md) | ✅ |
 
 Cek cepat di Editor: buka scene → pilih `Player (Bahula)` (lihat `PlayerController`: 4 state), `EnemyBayangan_*` (`EnemyShadowAI`: 3 state), `_Managers` (`GameManager`: 5 state).
 
@@ -177,6 +182,7 @@ dijalankan (*More info → Run anyway*).
 | 2:10–2:25 | **Hasil akhir**: SEMUA LEVEL SELESAI, skor level/total, rekor, tombol **SELESAI** → Menu |
 | 2:25–2:40 | (Opsional) `ESC` → panel **JEDA** → **PENGATURAN** → kembali; atau Game Over lalu **COBA LAGI** |
 | 2:40–2:55 | (Opsional) **KREDIT** dan **CARA BERMAIN** |
+| 2:55–3:15 | (Pertemuan 8) Tekan **F9**, lalu tunjukkan alur fitur: klaim **PUJA HARIAN**, beli item di **WARUNG** (termasuk `purchase_failed`), pakai Minyak (`Q`), dan saldo Kepeng bertambah setelah level selesai |
 
 Tips rekaman: `Cmd+Shift+5` (QuickTime screen recording), resolusi jendela 1920×1080, aktifkan suara sistem agar BGM/SFX terdengar. Untuk build macOS, jalankan `Game/Builds/macOS/LenteraDirah.app`.
 
@@ -262,7 +268,7 @@ Screenshot hasil render nyata (play mode) tersimpan di `Game/Docs/`:
 | **Pelinggih** | 4 sudut alun-alun | altar kecil |
 | **Penjor** | tepi alun-alun | dekorasi bambu berhias, tanpa collider |
 
-Uji otomatis (play mode, 74 assertion) dapat dijalankan ulang dengan:
+Uji otomatis (play mode, 97 assertion) dapat dijalankan ulang dengan:
 
 ```bash
 "/Applications/Unity/Hub/Editor/6000.6.9f1/Unity.app/Contents/MacOS/Unity" \
@@ -271,4 +277,25 @@ Uji otomatis (play mode, 74 assertion) dapat dijalankan ulang dengan:
   -logFile -
 ```
 
-Hasil terakhir: **74/74 PASS** (alur menu → kesulitan → 3 level → hasil, FSM + Paused, light decay 2%, radius 6.0→1.8, burst 15%, stun 3 dtk, exposure ±30%, 3 Lontar/altar per level, skor & rekor, panel Pengaturan/Kredit/Jeda, Game Over + retry).
+Hasil terakhir: **97/97 PASS** (alur menu → kesulitan → 3 level → hasil, FSM + Paused, light decay 2%, radius 6.0→1.8, burst 15%, stun 3 dtk, exposure ±30%, 3 Lontar/altar per level, skor & rekor, panel Pengaturan/Kredit/Jeda, Game Over + retry, serta ekonomi: klaim Puja Harian lewat tombol UI, pembelian lewat tombol Warung, `item_purchased`/`purchase_failed`, pemakaian Minyak, dan Kepeng dari level clear).
+
+---
+
+## 10. Ekonomi & Event Tracking Analytics (Pertemuan 8)
+
+Fitur yang dilacak: **Puja Harian** (login harian 5 hari), **Warung Mpu Bharada** (pembelian item dengan Kepeng),
+dan pemakaian item. Implementasi: `Assets/_Project/Scripts/Economy/` + `Scripts/Analytics/`.
+Skema 9 event, titik pemicu, dan troubleshooting: [`analytics/EVENT_SCHEMA.md`](analytics/EVENT_SCHEMA.md).
+
+| Langkah | Aksi |
+|---|---|
+| 1 | **Edit → Project Settings → Services → Create/Use project**, lalu aktifkan Analytics di [cloud.unity.com](https://cloud.unity.com) |
+| 2 | **Event Manager**: buat 9 event + parameter sesuai tabel `EVENT_SCHEMA.md` (nama & tipe harus sama persis) |
+| 3 | `Tools → Lentera Dirah → 4. Diagnostik Analytics` — pastikan Project ID terisi, paket terpasang, saldo/inventori benar |
+| 4 | Play: modal **PUJA HARIAN** muncul; overlay **F9** harus `UGS READY` (bila `UGS OFFLINE`, event tersimpan lokal) |
+| 5 | Klaim hadiah, buka **WARUNG**, beli item, pakai Minyak (`Q`) → cek **Event Browser** (5–15 menit) |
+| 6 | Rekam dari build tunggal: `Tools → Lentera Dirah → 3. Build macOS App` → `LenteraDirah.app` (overlay F9 tersedia) |
+
+Catatan: consent Analytics diberikan otomatis saat boot (`AnalyticsIntent = Granted`, `AdsIntent = Denied`) karena
+prototipe akademik tidak mengumpulkan PII. Siklus login memakai nama Panca Wara sebagai label yang distilir,
+bukan perhitungan kalender Pawukon. Untuk merekam hari ke-2…5 gunakan `Tools → Lentera Dirah → 7. Majukan Hari Login`.

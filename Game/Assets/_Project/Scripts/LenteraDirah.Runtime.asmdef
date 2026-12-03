@@ -3,6 +3,8 @@
     "rootNamespace": "LenteraDirah",
     "references": [
         "UnityEngine.UI",
+        "Unity.Services.Analytics",
+        "Unity.Services.Core",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Universal.2D.Runtime"
     ],

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LenteraDirah.Economy;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -86,6 +87,8 @@ namespace LenteraDirah.Editor
             public GameObject GameOver;
             public GameObject Settings;
             public GameObject Credits;
+            public GameObject Shop;
+            public GameObject Daily;
             public Text DialogText;
             public Text VictoryHeading;
             public Text VictoryText;
@@ -128,6 +131,21 @@ namespace LenteraDirah.Editor
             public Text LontarText;
             public Text HintText;
             public Image[] Hearts;
+            public Text WalletText;
+            public Text ShopBalanceText;
+            public Text ShopNoteText;
+            public Button ShopOpenButton;
+            public Button VictoryShopButton;
+            public Button ShopCloseButton;
+            public Button[] ShopBuyButtons;
+            public Text[] ShopOwnedTexts;
+            public Text DailyHeadingText;
+            public Text DailyRewardText;
+            public Text DailyStreakText;
+            public Text DailyMessageText;
+            public Button DailyClaimButton;
+            public Button DailyCloseButton;
+            public Button GameOverTirtaButton;
         }
 
         [MenuItem("Tools/Lentera Dirah/1. Configure Pixel Art Assets & Tags", priority = 1)]
@@ -259,6 +277,24 @@ namespace LenteraDirah.Editor
             Bind(uiManager, "sfxValueText", uiRefs.SfxValueText);
             Bind(uiManager, "fullscreenButton", uiRefs.FullscreenButton);
             Bind(uiManager, "fullscreenLabel", uiRefs.FullscreenLabel);
+
+            Bind(uiManager, "shopPanel", uiRefs.Shop);
+            Bind(uiManager, "walletText", uiRefs.WalletText);
+            Bind(uiManager, "shopBalanceText", uiRefs.ShopBalanceText);
+            Bind(uiManager, "shopNoteText", uiRefs.ShopNoteText);
+            Bind(uiManager, "shopOpenButton", uiRefs.ShopOpenButton);
+            Bind(uiManager, "victoryShopButton", uiRefs.VictoryShopButton);
+            Bind(uiManager, "shopCloseButton", uiRefs.ShopCloseButton);
+            BindArray(uiManager, "shopBuyButtons", uiRefs.ShopBuyButtons);
+            BindArray(uiManager, "shopOwnedTexts", uiRefs.ShopOwnedTexts);
+            Bind(uiManager, "dailyPanel", uiRefs.Daily);
+            Bind(uiManager, "dailyHeadingText", uiRefs.DailyHeadingText);
+            Bind(uiManager, "dailyRewardText", uiRefs.DailyRewardText);
+            Bind(uiManager, "dailyStreakText", uiRefs.DailyStreakText);
+            Bind(uiManager, "dailyMessageText", uiRefs.DailyMessageText);
+            Bind(uiManager, "dailyClaimButton", uiRefs.DailyClaimButton);
+            Bind(uiManager, "dailyCloseButton", uiRefs.DailyCloseButton);
+            Bind(uiManager, "gameOverTirtaButton", uiRefs.GameOverTirtaButton);
 
             ProjectConfigurator.EnsureFolder(ProjectConfigurator.ProjectRoot + "/Scenes");
 
@@ -1268,8 +1304,11 @@ namespace LenteraDirah.Editor
 
             refs.MainMenu = CreateMainMenu(canvas.transform, panelSprite, dialogSprite,
                 out Button startButton, out Button howToPlayButton, out Button settingsButton,
-                out Button creditsButton, out Button quitButton);
+                out Button creditsButton, out Button quitButton, out Button shopOpenButton,
+                out Text walletText);
             refs.StartButton = startButton;
+            refs.ShopOpenButton = shopOpenButton;
+            refs.WalletText = walletText;
             refs.HowToPlayButton = howToPlayButton;
             refs.SettingsButton = settingsButton;
             refs.CreditsButton = creditsButton;
@@ -1290,7 +1329,7 @@ namespace LenteraDirah.Editor
             refs.Victory = CreateVictoryScreen(canvas.transform, panelSprite, dialogSprite,
                 out Text victoryHeading, out Text victoryText, out Text victoryRank,
                 out Text victoryLevelScore, out Text victoryTotal, out Text victoryBest,
-                out Button victoryButton, out Button victoryMenuButton);
+                out Button victoryButton, out Button victoryMenuButton, out Button victoryShopButton);
             refs.VictoryHeading = victoryHeading;
             refs.VictoryText = victoryText;
             refs.VictoryRankText = victoryRank;
@@ -1299,13 +1338,16 @@ namespace LenteraDirah.Editor
             refs.VictoryBestText = victoryBest;
             refs.VictoryButton = victoryButton;
             refs.VictoryMenuButton = victoryMenuButton;
+            refs.VictoryShopButton = victoryShopButton;
 
             refs.GameOver = CreateGameOverScreen(canvas.transform, panelSprite, dialogSprite,
-                out Text gameOverText, out Text gameOverScore, out Button gameOverButton, out Button gameOverMenuButton);
+                out Text gameOverText, out Text gameOverScore, out Button gameOverButton, out Button gameOverMenuButton,
+                out Button gameOverTirtaButton);
             refs.GameOverText = gameOverText;
             refs.GameOverScoreText = gameOverScore;
             refs.GameOverButton = gameOverButton;
             refs.GameOverMenuButton = gameOverMenuButton;
+            refs.GameOverTirtaButton = gameOverTirtaButton;
 
             refs.Pause = CreatePause(canvas.transform, panelSprite, dialogSprite,
                 out Button resumeButton, out Button pauseSettingsButton, out Button pauseMenuButton);
@@ -1328,6 +1370,25 @@ namespace LenteraDirah.Editor
             refs.Credits = CreateCredits(canvas.transform, panelSprite, dialogSprite, out Button creditsCloseButton);
             refs.CreditsCloseButton = creditsCloseButton;
 
+            refs.Shop = CreateShop(canvas.transform, panelSprite, dialogSprite,
+                out Text shopBalanceText, out Text shopNoteText, out Button shopCloseButton,
+                out Button[] shopBuyButtons, out Text[] shopOwnedTexts);
+            refs.ShopBalanceText = shopBalanceText;
+            refs.ShopNoteText = shopNoteText;
+            refs.ShopCloseButton = shopCloseButton;
+            refs.ShopBuyButtons = shopBuyButtons;
+            refs.ShopOwnedTexts = shopOwnedTexts;
+
+            refs.Daily = CreateDailyReward(canvas.transform, panelSprite, dialogSprite,
+                out Text dailyHeadingText, out Text dailyRewardText, out Text dailyStreakText,
+                out Text dailyMessageText, out Button dailyClaimButton, out Button dailyCloseButton);
+            refs.DailyHeadingText = dailyHeadingText;
+            refs.DailyRewardText = dailyRewardText;
+            refs.DailyStreakText = dailyStreakText;
+            refs.DailyMessageText = dailyMessageText;
+            refs.DailyClaimButton = dailyClaimButton;
+            refs.DailyCloseButton = dailyCloseButton;
+
             refs.Dialog.SetActive(false);
             refs.DifficultySelect.SetActive(false);
             refs.Victory.SetActive(false);
@@ -1337,6 +1398,8 @@ namespace LenteraDirah.Editor
             refs.Pause.SetActive(false);
             refs.Settings.SetActive(false);
             refs.Credits.SetActive(false);
+            refs.Shop.SetActive(false);
+            refs.Daily.SetActive(false);
 
             return refs;
         }
@@ -1420,7 +1483,7 @@ namespace LenteraDirah.Editor
 
         private static GameObject CreateMainMenu(Transform canvas, Sprite panelSprite, Sprite buttonSprite,
             out Button startButton, out Button howToPlayButton, out Button settingsButton,
-            out Button creditsButton, out Button quitButton)
+            out Button creditsButton, out Button quitButton, out Button shopButton, out Text walletText)
         {
             GameObject panel = CreateOverlay(canvas, "MainMenu_Panel", new Color(Midnight.r, Midnight.g, Midnight.b, 0.94f));
 
@@ -1484,14 +1547,20 @@ namespace LenteraDirah.Editor
                 24, new Color(0.88f, 0.85f, 0.8f), TextAnchor.MiddleCenter);
 
             RectTransform footnote = Place(NewRect("Footnote", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -282f), new Vector2(900f, 40f));
+                new Vector2(0f, -330f), new Vector2(900f, 40f));
             AddText(footnote, "Rwa Bhineda — terang dan gelap saling menyeimbangkan", 20, new Color(0.64f, 0.784f, 1f), TextAnchor.MiddleCenter);
 
-            startButton = CreateButton(box, "StartButton", "MULAI BERMAIN", buttonSprite, new Vector2(0f, -110f), new Vector2(480f, 84f));
-            howToPlayButton = CreateButton(box, "HowToPlayButton", "CARA BERMAIN", buttonSprite, new Vector2(-390f, -206f), new Vector2(250f, 62f), 24);
-            settingsButton = CreateButton(box, "SettingsButton", "PENGATURAN", buttonSprite, new Vector2(-115f, -206f), new Vector2(250f, 62f), 24);
-            creditsButton = CreateButton(box, "CreditsButton", "KREDIT", buttonSprite, new Vector2(150f, -206f), new Vector2(200f, 62f), 24);
-            quitButton = CreateButton(box, "QuitButton", "KELUAR", buttonSprite, new Vector2(370f, -206f), new Vector2(200f, 62f), 24);
+            RectTransform wallet = Place(NewRect("WalletText", panel.transform), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-40f, -30f), new Vector2(460f, 40f));
+            walletText = AddText(wallet, "KEPENG: 50", 26, Gold, TextAnchor.MiddleRight);
+            AddOutline(walletText, new Color(0f, 0f, 0f, 0.9f));
+
+            startButton = CreateButton(box, "StartButton", "MULAI BERMAIN", buttonSprite, new Vector2(0f, -95f), new Vector2(480f, 84f));
+            howToPlayButton = CreateButton(box, "HowToPlayButton", "CARA BERMAIN", buttonSprite, new Vector2(-387f, -188f), new Vector2(250f, 62f), 22);
+            settingsButton = CreateButton(box, "SettingsButton", "PENGATURAN", buttonSprite, new Vector2(-129f, -188f), new Vector2(250f, 62f), 22);
+            shopButton = CreateButton(box, "ShopOpenButton", "WARUNG", buttonSprite, new Vector2(129f, -188f), new Vector2(250f, 62f), 22);
+            creditsButton = CreateButton(box, "CreditsButton", "KREDIT", buttonSprite, new Vector2(387f, -188f), new Vector2(250f, 62f), 22);
+            quitButton = CreateButton(box, "QuitButton", "KELUAR", buttonSprite, new Vector2(0f, -260f), new Vector2(200f, 56f), 24);
 
             return panel;
         }
@@ -1723,9 +1792,125 @@ namespace LenteraDirah.Editor
             return panel;
         }
 
+        private static GameObject CreateShop(Transform canvas, Sprite panelSprite, Sprite buttonSprite,
+            out Text balanceText, out Text noteText, out Button closeButton,
+            out Button[] buyButtons, out Text[] ownedTexts)
+        {
+            GameObject panel = CreateOverlay(canvas, "Shop_Panel", new Color(0.02f, 0.02f, 0.04f, 0.96f));
+
+            RectTransform box = Place(NewRect("ShopBox", panel.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(1240f, 880f));
+            AddImage(box, panelSprite, new Color(0.09f, 0.09f, 0.17f, 0.995f), true);
+
+            RectTransform title = Place(NewRect("ShopTitle", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 372f), new Vector2(1000f, 70f));
+            AddText(title, "WARUNG MPU BHARADA", 48, Gold, TextAnchor.MiddleCenter);
+
+            AddImage(Place(NewRect("ShopOrnament", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 332f), new Vector2(1000f, 2f)),
+                null, new Color(Gold.r, Gold.g, Gold.b, 0.55f), false);
+
+            RectTransform balance = Place(NewRect("ShopBalanceText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 296f), new Vector2(1000f, 40f));
+            balanceText = AddText(balance, "KEPENG: 50", 26, new Color(1f, 0.86f, 0.45f), TextAnchor.MiddleCenter);
+
+            buyButtons = new Button[ShopCatalog.Items.Length];
+            ownedTexts = new Text[ShopCatalog.Items.Length];
+
+            for (int i = 0; i < ShopCatalog.Items.Length; i++)
+            {
+                ShopItemDefinition item = ShopCatalog.Items[i];
+                float y = 205f - i * 100f;
+
+                RectTransform itemName = Place(NewRect($"ShopItem_{item.EventId}_Name", box), new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 0.5f), new Vector2(-570f, y + 16f), new Vector2(460f, 34f));
+                AddText(itemName, item.Name, 26, Gold, TextAnchor.MiddleLeft);
+
+                RectTransform description = Place(NewRect($"ShopItem_{item.EventId}_Desc", box), new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 0.5f), new Vector2(-570f, y - 18f), new Vector2(720f, 30f));
+                AddText(description, item.Description, 17, new Color(0.78f, 0.76f, 0.72f), TextAnchor.MiddleLeft);
+
+                RectTransform owned = Place(NewRect($"ShopOwned_{item.EventId}", box), new Vector2(0.5f, 0.5f),
+                    new Vector2(1f, 0.5f), new Vector2(380f, y), new Vector2(250f, 34f));
+                ownedTexts[i] = AddText(owned, $"{item.Price} KEPENG", 22, new Color(0.92f, 0.9f, 0.86f), TextAnchor.MiddleRight);
+
+                buyButtons[i] = CreateButton(box, $"ShopBuy_{item.EventId}", "BELI", buttonSprite,
+                    new Vector2(500f, y), new Vector2(160f, 54f), 22);
+            }
+
+            RectTransform note = Place(NewRect("ShopNoteText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -332f), new Vector2(1100f, 30f));
+            noteText = AddText(note, string.Empty, 18, new Color(0.64f, 0.784f, 1f), TextAnchor.MiddleCenter);
+
+            closeButton = CreateButton(box, "ShopCloseButton", "KEMBALI", buttonSprite,
+                new Vector2(0f, -388f), new Vector2(300f, 62f));
+
+            return panel;
+        }
+
+        private static GameObject CreateDailyReward(Transform canvas, Sprite panelSprite, Sprite buttonSprite,
+            out Text headingText, out Text rewardText, out Text streakText, out Text messageText,
+            out Button claimButton, out Button closeButton)
+        {
+            GameObject panel = CreateOverlay(canvas, "Daily_Panel", new Color(0.02f, 0.02f, 0.04f, 0.97f));
+
+            RectTransform box = Place(NewRect("DailyBox", panel.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(980f, 720f));
+            AddImage(box, panelSprite, new Color(0.09f, 0.09f, 0.17f, 0.995f), true);
+
+            RectTransform title = Place(NewRect("DailyTitle", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 306f), new Vector2(900f, 70f));
+            AddText(title, "PUJA HARIAN", 46, Gold, TextAnchor.MiddleCenter);
+
+            AddImage(Place(NewRect("DailyOrnament", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(0f, 266f), new Vector2(860f, 2f)),
+                null, new Color(Gold.r, Gold.g, Gold.b, 0.55f), false);
+
+            RectTransform heading = Place(NewRect("DailyHeadingText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 222f), new Vector2(900f, 40f));
+            headingText = AddText(heading, "HARI KE-1 — UMANIS", 28, new Color(0.92f, 0.9f, 0.86f), TextAnchor.MiddleCenter);
+
+            RectTransform reward = Place(NewRect("DailyRewardText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 160f), new Vector2(900f, 56f));
+            rewardText = AddText(reward, "30 KEPENG", 40, new Color(1f, 0.86f, 0.45f), TextAnchor.MiddleCenter);
+
+            RectTransform streak = Place(NewRect("DailyStreakText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 110f), new Vector2(900f, 30f));
+            streakText = AddText(streak, "Rentetan login: 1 hari", 20, new Color(0.64f, 0.784f, 1f), TextAnchor.MiddleCenter);
+
+            System.Text.StringBuilder schedule = new System.Text.StringBuilder();
+
+            for (int day = 1; day <= DailyRewardService.CycleLength; day++)
+            {
+                schedule.Append($"Hari {day} {DailyRewardService.CycleName(day)}: {DailyRewardService.Build(day, day).Label}");
+
+                if (day < DailyRewardService.CycleLength)
+                {
+                    schedule.Append('\n');
+                }
+            }
+
+            RectTransform cycle = Place(NewRect("DailyCycleText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 20f), new Vector2(860f, 150f));
+            Text cycleText = AddText(cycle, schedule.ToString(), 17, new Color(0.78f, 0.76f, 0.72f), TextAnchor.UpperCenter);
+            cycleText.lineSpacing = 1.1f;
+
+            RectTransform message = Place(NewRect("DailyMessageText", box), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -72f), new Vector2(900f, 36f));
+            messageText = AddText(message, string.Empty, 22, new Color(0.392f, 0.784f, 1f), TextAnchor.MiddleCenter);
+
+            claimButton = CreateButton(box, "DailyClaimButton", "KLAIM HADIAH", buttonSprite,
+                new Vector2(0f, -140f), new Vector2(360f, 66f), 26);
+            closeButton = CreateButton(box, "DailyCloseButton", "NANTI", buttonSprite,
+                new Vector2(0f, -230f), new Vector2(260f, 56f), 22);
+
+            return panel;
+        }
+
         private static GameObject CreateVictoryScreen(Transform canvas, Sprite panelSprite, Sprite buttonSprite,
             out Text headingText, out Text bodyText, out Text rankText, out Text levelScoreText,
-            out Text totalText, out Text bestText, out Button actionButton, out Button menuButton)
+            out Text totalText, out Text bestText, out Button actionButton, out Button menuButton,
+            out Button shopButton)
         {
             GameObject panel = CreateOverlay(canvas, "Victory_Panel", new Color(0.03f, 0.03f, 0.06f, 0.9f));
 
@@ -1763,14 +1948,17 @@ namespace LenteraDirah.Editor
 
             actionButton = CreateButton(box, "ActionButton", "LEVEL BERIKUTNYA", buttonSprite,
                 new Vector2(0f, -170f), new Vector2(440f, 72f), 24);
+            shopButton = CreateButton(box, "VictoryShopButton", "WARUNG", buttonSprite,
+                new Vector2(-175f, -265f), new Vector2(300f, 56f), 22);
             menuButton = CreateButton(box, "MenuButton", "MENU UTAMA", buttonSprite,
-                new Vector2(0f, -265f), new Vector2(360f, 56f), 22);
+                new Vector2(175f, -265f), new Vector2(300f, 56f), 22);
 
             return panel;
         }
 
         private static GameObject CreateGameOverScreen(Transform canvas, Sprite panelSprite, Sprite buttonSprite,
-            out Text bodyText, out Text scoreText, out Button actionButton, out Button menuButton)
+            out Text bodyText, out Text scoreText, out Button actionButton, out Button menuButton,
+            out Button tirtaButton)
         {
             GameObject panel = CreateOverlay(canvas, "GameOver_Panel", new Color(0.03f, 0.03f, 0.06f, 0.9f));
 
@@ -1795,10 +1983,12 @@ namespace LenteraDirah.Editor
             AddText(note, "Skor level ini tidak dihitung. Coba lagi untuk melanjutkan.", 18,
                 new Color(0.78f, 0.76f, 0.72f), TextAnchor.MiddleCenter);
 
+            tirtaButton = CreateButton(box, "GameOverTirtaButton", "GUNAKAN TIRTA AMERTA", buttonSprite,
+                new Vector2(0f, -58f), new Vector2(460f, 58f), 22);
             actionButton = CreateButton(box, "ActionButton", "COBA LAGI", buttonSprite,
-                new Vector2(0f, -100f), new Vector2(380f, 70f), 24);
+                new Vector2(0f, -138f), new Vector2(380f, 64f), 24);
             menuButton = CreateButton(box, "MenuButton", "MENU UTAMA", buttonSprite,
-                new Vector2(0f, -190f), new Vector2(360f, 56f), 22);
+                new Vector2(0f, -218f), new Vector2(360f, 54f), 22);
 
             return panel;
         }

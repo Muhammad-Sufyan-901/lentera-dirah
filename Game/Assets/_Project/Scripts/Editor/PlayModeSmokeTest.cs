@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
+using LenteraDirah.Analytics;
+using LenteraDirah.Economy;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -37,6 +39,25 @@ namespace LenteraDirah.Editor
         private static int originalDifficulty;
         private static bool hadBgm;
         private static float originalBgm;
+        private static readonly Dictionary<string, int> savedInts = new Dictionary<string, int>();
+        private static readonly HashSet<string> savedIntKeys = new HashSet<string>();
+        private static bool hadLastClaim;
+        private static string originalLastClaim;
+
+        private static readonly string[] EconomyIntKeys =
+        {
+            "ld_kepeng",
+            "ld_kepeng_initialized",
+            "ld_claim_streak",
+            "ld_inv_oil",
+            "ld_inv_dupa",
+            "ld_inv_tirta",
+            "ld_upgrade_usada",
+            "ld_cosmetic_cahaya",
+            "ld_cleared_level_1",
+            "ld_cleared_level_2",
+            "ld_cleared_level_3"
+        };
 
         public static void Run()
         {
@@ -45,8 +66,25 @@ namespace LenteraDirah.Editor
             originalDifficulty = PlayerPrefs.GetInt(DifficultySettings.PrefsKey, (int)DifficultyLevel.Normal);
             hadBgm = PlayerPrefs.HasKey(AudioManager.BgmPrefsKey);
             originalBgm = PlayerPrefs.GetFloat(AudioManager.BgmPrefsKey, 0.35f);
+            savedInts.Clear();
+            savedIntKeys.Clear();
+
+            foreach (string key in EconomyIntKeys)
+            {
+                if (PlayerPrefs.HasKey(key))
+                {
+                    savedIntKeys.Add(key);
+                    savedInts[key] = PlayerPrefs.GetInt(key, 0);
+                }
+
+                PlayerPrefs.DeleteKey(key);
+            }
+
+            hadLastClaim = PlayerPrefs.HasKey(DailyRewardService.LastClaimKey);
+            originalLastClaim = PlayerPrefs.GetString(DailyRewardService.LastClaimKey, string.Empty);
 
             PlayerPrefs.DeleteKey(GameManager.BestScorePrefsKey);
+            PlayerPrefs.DeleteKey(DailyRewardService.LastClaimKey);
             DifficultySettings.Set(DifficultyLevel.Normal);
 
             EditorSceneManager.OpenScene(ProjectConfigurator.ScenePath, OpenSceneMode.Single);
@@ -86,15 +124,17 @@ namespace LenteraDirah.Editor
             switch (stage)
             {
                 case 0: StageBoot(); break;
-                case 1: StageEnergyDecay(); break;
-                case 2: StageBurst(); break;
-                case 3: StageStunRecovery(); break;
-                case 4: StageCollect(1); break;
-                case 5: StageVictory(1); break;
-                case 6: StageCollect(2); break;
-                case 7: StageVictory(2); break;
-                case 8: StageCollect(3); break;
-                case 9: StageVictory(3); break;
+                case 1: StageEconomy(); break;
+                case 2: StageEnergyDecay(); break;
+                case 3: StageBurst(); break;
+                case 4: StageStunRecovery(); break;
+                case 5: StageCollect(1); break;
+                case 6: StageVictory(1); break;
+                case 7: StageCollect(2); break;
+                case 8: StageVictory(2); break;
+                case 9: StageCollect(3); break;
+                case 10: StageVictory(3); break;
+                case 11: StageEconomyAfterRun(); break;
                 default: Finish(); break;
             }
         }
@@ -123,6 +163,9 @@ namespace LenteraDirah.Editor
             }
 
             Check("State awal MainMenu", gameManager.State == GameState.MainMenu, gameManager.State.ToString());
+
+            GameObject dailyPanel = FindSceneObject("Daily_Panel");
+            Check("Modal Puja Harian tampil saat boot", dailyPanel != null && dailyPanel.activeSelf);
             Check("Level awal adalah Desa Girah", gameManager.CurrentLevel == 1 && levelManager.CurrentLevelName.Contains("Desa Girah"));
 
             gameManager.OpenDifficultySelect();
@@ -429,6 +472,68 @@ namespace LenteraDirah.Editor
             Advance();
         }
 
+        private static void StageEconomy()
+        {
+            Wallet.EnsureInitialized();
+            Check("Saldo awal Kepeng 50", Wallet.Balance == Wallet.StarterBalance, Wallet.Balance.ToString());
+
+            bool pending = DailyRewardService.TryGetPending(out int day, out int streak, out _, out bool first);
+            Check("Hadiah harian hari pertama tersedia", pending && day == 1 && streak == 1 && first, $"hari={day}");
+
+            Button claimButton = FindSceneObject("DailyClaimButton")?.GetComponent<Button>();
+            Check("Tombol klaim Puja Harian terpasang", claimButton != null);
+            claimButton?.onClick.Invoke();
+            Check("Klaim lewat UI memberi 30 Kepeng", Wallet.Balance == 80, Wallet.Balance.ToString());
+            Check("Hadiah hari ini tidak bisa diklaim dua kali",
+                !DailyRewardService.TryGetPending(out _, out _, out _, out _));
+
+            UIManager ui = Object.FindAnyObjectByType<UIManager>();
+            ui?.OpenShop();
+            Check("Event shop_opened tercatat", AnalyticsTracker.HasRecorded("shop_opened"));
+
+            GameObject shopPanel = FindSceneObject("Shop_Panel");
+            Check("Panel Warung terbuka", shopPanel != null && shopPanel.activeSelf);
+
+            Button oilButton = FindSceneObject("ShopBuy_oil")?.GetComponent<Button>();
+            Check("Tombol BELI Minyak terpasang", oilButton != null);
+            oilButton?.onClick.Invoke();
+            Check("Klik BELI Minyak: saldo 80 -> 55",
+                Wallet.Balance == 55 && Inventory.Count(ShopItemId.Oil) == 1,
+                $"{Wallet.Balance} / {Inventory.Count(ShopItemId.Oil)}");
+            Check("Event item_purchased tercatat", AnalyticsTracker.HasRecorded("item_purchased"));
+
+            Button usadaButton = FindSceneObject("ShopBuy_usada")?.GetComponent<Button>();
+            Check("Tombol BELI Lentera Usada terpasang", usadaButton != null);
+            usadaButton?.onClick.Invoke();
+            Check("Klik BELI Usada ditolak saat Kepeng kurang",
+                Wallet.Balance == 55 && !Inventory.Owns(ShopItemId.Usada), Wallet.Balance.ToString());
+            Check("Event purchase_failed tercatat", AnalyticsTracker.HasRecorded("purchase_failed"));
+
+            Button cahayaButton = FindSceneObject("ShopBuy_cahaya")?.GetComponent<Button>();
+            Check("Tombol BELI Cahaya Emas terpasang", cahayaButton != null);
+            cahayaButton?.onClick.Invoke();
+            Check("Cahaya Emas terbeli dan aktif",
+                Inventory.GoldenLantern && Wallet.Balance == 15, Wallet.Balance.ToString());
+
+            ui?.HideShop();
+
+            Check("Minyak Obor dapat dipakai (Q)", player.TryUseOil() && Inventory.Count(ShopItemId.Oil) == 0);
+            Check("Event item_used tercatat", AnalyticsTracker.CountRecorded("item_used") == 1,
+                AnalyticsTracker.CountRecorded("item_used").ToString());
+            Check("Minyak habis tidak bisa dipakai lagi", !player.TryUseOil());
+
+            Advance();
+        }
+
+        private static void StageEconomyAfterRun()
+        {
+            Check("Kepeng bertambah dari menyelesaikan level", Wallet.Balance > 150, Wallet.Balance.ToString());
+            Check("Event daily_login tercatat", AnalyticsTracker.HasRecorded("daily_login"));
+            Check("Event daily_reward_claimed tercatat", AnalyticsTracker.HasRecorded("daily_reward_claimed"));
+            Check("Event kepeng_earned tercatat", AnalyticsTracker.HasRecorded("kepeng_earned"));
+            Advance();
+        }
+
         private static string ExpectedLevelName(int level)
         {
             switch (level)
@@ -545,6 +650,27 @@ namespace LenteraDirah.Editor
             else
             {
                 PlayerPrefs.DeleteKey(AudioManager.BgmPrefsKey);
+            }
+
+            foreach (string key in EconomyIntKeys)
+            {
+                if (savedIntKeys.Contains(key))
+                {
+                    PlayerPrefs.SetInt(key, savedInts[key]);
+                }
+                else
+                {
+                    PlayerPrefs.DeleteKey(key);
+                }
+            }
+
+            if (hadLastClaim)
+            {
+                PlayerPrefs.SetString(DailyRewardService.LastClaimKey, originalLastClaim);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(DailyRewardService.LastClaimKey);
             }
 
             DifficultySettings.Set((DifficultyLevel)originalDifficulty);
